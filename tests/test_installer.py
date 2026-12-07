@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib.util
+import shutil
 import sys
 import tempfile
 import unittest
@@ -44,6 +45,14 @@ class DeterministicInstallerTests(unittest.TestCase):
             self.assertIn("# Existing rules", agents)
             self.assertEqual(agents.count("session-token-monitor:start"), 1)
             self.assertTrue((result.skill_dir / "SKILL.md").is_file())
+
+    def test_native_adapter_is_required(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "source"
+            shutil.copytree(installer.SOURCE_SKILL, source)
+            (source / "scripts/session_transcript_stats.mjs").unlink()
+            with self.assertRaisesRegex(installer.InstallError, "required skill file missing"):
+                installer.validate_skill(source)
 
     def test_repeated_install_is_idempotent(self):
         with tempfile.TemporaryDirectory() as directory:

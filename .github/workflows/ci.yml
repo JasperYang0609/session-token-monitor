@@ -21,6 +21,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+      - name: Run native SQLite fixtures
+        run: node --test tests/session_transcript_stats.test.mjs
       - name: Compile Python
         run: python3 -m py_compile install.py skills/session-token-monitor/scripts/*.py scripts/*.py tests/*.py
       - name: Run synthetic regression tests

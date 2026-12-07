@@ -1,134 +1,65 @@
 ---
 name: session-token-monitor
-description: Mandatory OpenClaw reply-footer workflow for every user-visible response: monitor cumulative session context and transcript size, append consistent token/transcript footers, preserve source diagnostics, and report short-term/weekly usage when asked about session, token, context, compaction, reset, transcript size, usage quota, or LLM conversation health.
+description: "Mandatory OpenClaw reply-footer workflow: track transcript bytes, cumulative context high-water and completed compactions without exposing secrets or guessing usage."
 ---
 
 # Session Token Monitor
 
-## Purpose
+Version: 0.2.0
 
-Use this skill to keep OpenClaw conversations observable as they grow. It standardizes cumulative session-context footers, transcript-size classification, source diagnostics, and concise status answers without routine capacity warnings.
+## Every-reply workflow
 
-This skill is intentionally simple and model-agnostic: any LLM can follow it.
+Fetch fresh session_status, then run this skill's scripts/session_footer.py with the exact --session-key and, when available, --status-file containing the fresh tool response. Do not carry forward previous samples or guess missing values. The helper selects exact native metadata via the official sessions.describe CLI and the installed public read-only SDK. Never query or export raw transcript bodies for a footer.
 
-## Mandatory Reply Footer
+Normal footer (three lines, helper output unchanged):
 
-For every user-visible reply, collect session status and append a footer. Treat this as a pre-send gate, not an optional status command.
+    📝 Transcript: <size> MB｜<level>
+    📊 累積 Context：<rounded K> / <rounded limit K>
+    🧹 對話壓縮：<count> 次
 
-Preferred sources, in order:
+## Data contract
 
-1. Use the runtime/session status tool for a fresh context sample (`📚 Context: <used>/<limit>`) and current-session compaction count.
-2. Run `scripts/session_footer.py` from this skill for transcript size, passing an exact `--session-key`, `--channel-id`, or `--to`.
-3. If neither works, state that the footer is unavailable; do not guess.
+- Current context is a versioned native snapshot, not a live tokenizer or billing total. For OpenClaw 2026.12.3 require totalTokensFresh=true, totalTokensVersion=2, a valid nonnegative integer and matching provider/model/harness. Reject v1 and unknown future versions; use a fresh supplied runtime status if native context is unavailable.
+- --status-file accepts plain status text or a JSON envelope with ok=true, sessionKey and statusText. Embedded and envelope identities must agree with the selected session. Decode JSON before extracting labels.
+- The exact official label OpenClaw Default maps to native harness openclaw. Do not fuzzy-match model/runtime identities.
+- Capacity must come from current runtime status or verified native runtime/resolved-v1 provenance. Never pin a prior model's window or infer capacity from usage. Legitimate verified capacity changes are audited without a warning banner; unverified changes and source conflicts still warn.
+- Cumulative Context is the segment's observed max, not summed request usage. New session, reset sequence, compaction count or completed compaction sequence starts a new segment. Never silently reuse stale history as a fresh sample. Exact occupancy remains in JSON diagnostics.
+- Missing context or compaction count stays unknown. Zero tokens and zero compactions are valid. Routine capacity warnings are disabled; preserve source/identity/integrity diagnostics.
+- Transcript is JSONL-equivalent UTF-8 bytes since the latest persisted reset marker, not DB size or tokens. Reset may keep the same session ID. Compaction does not erase transcript bytes. Require complete verified event identities. Cold reset windows fail closed if exact bytes are unavailable; never hydrate archives or use lifetime bytes as reset bytes.
+- Transcript levels use unrounded bytes/1024²: <2 MB 輕微; 2–<6 MB 中度; 6–<12 MB 擁擠; >=12 MB 極限. Display two decimal MB.
 
-**Always re-fetch fresh on every reply.** Do not increment by feel (e.g. "+2K every turn"). The runtime status supplies each observed sample; the helper keeps the trusted high-water mark for the current session and compaction segment.
+## Runtime requirements and refusal behavior
 
-**Model-switch invalidates the limit.** Different models have different context windows (e.g. Codex GPT-5.5 ≈ 272K, Claude Opus 4.7 ≈ 1M, Claude Sonnet 4.6 ≈ 200K). When the active model changes mid-conversation, the previous limit is stale. Re-fetch from runtime status before reporting the next footer.
+Run on the local Gateway host with Python 3.9+, a working OpenClaw CLI, Node 24.22.3+ and the public openclaw/plugin-sdk/sqlite-runtime export with withFreshOpenClawAgentDatabaseReadOnly. Native mode is verified with OpenClaw 2026.12.3; version alone is not proof of SDK availability. Remote-only CLI installs, unsupported launchers/SDKs, stale metadata, schema/owner/integrity/quarantine refusals are not bypassed. No DB writes, migrations, adoption, private hashed imports or automatic retries.
 
-Footer format:
+The default requires exact --session-key. --channel-id, --to and --allow-latest are legacy selectors only when --sessions-json explicitly selects a legacy index. Legacy mode measures only regular .jsonl files (no symlinks or database-size fallback); supply fresh status or --compactions. Missing counts are unknown, never default zero. Unsupported native statistics produce an unavailable diagnostic; --strict exits nonzero. Explain that blocker rather than silently switching data sources.
 
-```text
-📝 Transcript: <size> MB｜<level>
-📊 累積 Context：<high-water> / <limit>
-🧹 對話壓縮：<count> 次
-```
+## Usage
 
-`累積 Context` means the highest trusted runtime Context sample observed since this Session started or since its latest OpenClaw compaction. Lower samples do not make the displayed value go backward. A reset/new Session or a changed compaction count starts a new accumulation segment from the next trusted sample. It is not the sum of every API call and does not double-count repeated prompt tokens.
+From the target workspace:
 
-Do **not** use per-call API usage fields, message `usage.totalTokens`, or ambiguous `sessions.json.totalTokens` as the cumulative context count. If the runtime status is unavailable, show `📊 累積 Context：unknown / <limit>` or `unknown tokens` instead of guessing.
+    python3 skills/session-token-monitor/scripts/session_footer.py --session-key 'agent:main:discord:channel:123' --status-file /path/to/fresh-status.json
 
-## Install-Time Agent Hook
+Options:
+- --json: exact current sample, cumulative high-water, source, boundaries and warnings.
+- --status-text / --status-file: fresh runtime Context/model/runtime/compaction sample.
+- --context-tokens / --context-limit / --compactions: explicit verified runtime values, not guesses. Native verified metadata has priority when compatible.
+- --history-json: override owner-only atomic history (default ~/.openclaw/session-token-monitor/history.json).
+- --audit-log: opt-in local diagnostics; never publish real audit/history files.
+- --no-history: no history read/write; displays 本輪 Context rather than cumulative.
+- --strict: refuse when exact transcript statistics cannot be inspected.
+- --sessions-json: explicit legacy index, never an automatic workaround for a native safety refusal.
 
-OpenClaw skills teach the model what to do, but a skill alone is not a global middleware. For reliable every-reply behavior, installation should add this minimal hook to the target agent instructions (`AGENTS.md`, equivalent agent profile, or another always-loaded instruction file):
+When asked about token/session/quota health, fetch current runtime facts and report only available information. Do not invent plan quotas or propose reset/compaction unless asked. Keep final replies concise; intermediate status cards need no footer.
 
-```md
-<!-- session-token-monitor:start -->
-Before every user-visible reply, use the `session-token-monitor` skill and append its transcript/cumulative-context/compaction footer. Treat this as a required pre-send gate: fetch fresh runtime/session status every time, pass the current `📚 Context: used/limit` sample into the footer helper, let the helper preserve the trusted high-water mark for the current session and compaction segment, and use the exactly selected session's compaction count. Never sum per-call usage or use message `usage.totalTokens` as cumulative context. If footer collection fails, report the short failure instead of guessing.
-<!-- session-token-monitor:end -->
-```
+## Agent hook and installation
 
-Use the bundled helper to add or update the marker block safely:
+Use the repository installer python3 install.py (or --workspace /path/to/workspace). It installs this skill and the minimal always-loaded AGENTS.md hook, backs up prior installs, preserves unrelated rules and verifies both. Require INSTALL_OK plus VERIFY_OK. --check is read-only. A fresh session may be needed for catalog refresh; do not restart the Gateway automatically.
 
-```bash
-python3 skills/session-token-monitor/scripts/install_agent_hook.py AGENTS.md
-```
+Manual fallback: run python3 skills/session-token-monitor/scripts/install_agent_hook.py AGENTS.md. Re-running updates only its marker block. The hook makes models remember the workflow; it is not runtime middleware and does not itself execute the helper. For uninstall remove the marker block and skill directory, preserving other rules.
 
-The helper is idempotent: re-running it replaces only the marker block above. For uninstall, remove the marker block and the skill folder.
+## Safety and verification
 
-## Transcript Size Levels
+No keys, tokens, cookies, private config, customer memory, transcript bodies or real session snapshots belong in the package. Never echo stderr containing private paths/provider logs in a chat footer. Keep both Python entrypoints and both JS adapters byte-identical in the source repository.
 
-- `< 1 MB` → `輕微`
-- `1–3 MB` → `中度`
-- `3–6 MB` → `擁擠`
-- `> 6 MB` → `極限`
-
-## Routine Capacity Alerts
-
-Do not add routine 100K／130K／150K／200K capacity warnings above the footer. Native compaction and handoff own continuity; normal replies keep the three informational footer lines at every context size. Preserve anomaly diagnostics when the token source, session selection, context limit, or token movement is not trustworthy.
-
-## When the User Asks About Session / Token / Quota
-
-Answer with current model/runtime if available, cumulative context high-water and context limit, transcript size and level, current-session compaction count, 5-hour usage remaining/reset countdown, and weekly usage remaining/reset countdown. Discuss reset or summary only when the user explicitly asks.
-
-Keep the answer concise. Do not expose private paths unless useful for debugging.
-
-## Script Usage
-
-Use `scripts/session_footer.py` to generate the transcript/context footer. Important options:
-
-- `--json` for machine-readable output
-- `--session-key <openclaw-session-key>` to select an exact session
-- `--channel-id <id>` to select a channel session
-- `--to channel:<id>` to select by OpenClaw recipient
-- `--context-tokens <n>` to inject current context tokens parsed from runtime/session status
-- `--context-limit <n>` to inject the context window limit parsed from runtime/session status
-- `--status-text <text>` or `--status-file <path>` to parse `📚 Context: used/limit`, model, runtime, and compaction count from a status card
-- `--token-source <label>` to explicitly label injected values; prefer `runtime-status`
-- `--history-json <path>` to preserve the cumulative high-water mark and detect session／compaction boundaries
-- `--audit-log <path>` to append JSONL diagnostics for customer troubleshooting
-- `--no-history` to disable accumulation and report only `本輪 Context`
-- `--allow-latest` to opt in to fallback by most recent session; avoid this for live reply footers
-- `--sessions-json /path/to/sessions.json` to override the default session index
-
-The script reads OpenClaw's local session index by default: `~/.openclaw/agents/main/sessions/sessions.json`. By default it refuses to guess the current session; pass an exact selector. It also refuses to infer cumulative context from ambiguous per-call `totalTokens` values.
-
-The helper keeps a small local history at `~/.openclaw/session-token-monitor/history.json` by default. It stores the latest observed sample and the cumulative high-water mark for each exact Session. Ordinary lower runtime samples do not reduce the displayed cumulative value. A new Session ID or a changed OpenClaw compaction count resets the segment to the new trusted sample. The displayed compaction count comes from fresh runtime status when supplied, otherwise from the exactly selected session entry. Only trusted runtime-status or explicit CLI samples update history. History updates are atomic and owner-only (`0600`). Use `--no-history` only when you intentionally want the current sample instead of cumulative tracking.
-
-Example when runtime status says `📚 Context: 101k/272k`:
-
-```bash
-python3 skills/session-token-monitor/scripts/session_footer.py \
-  --session-key 'agent:main:discord:channel:123' \
-  --context-tokens 101000 \
-  --context-limit 272000
-```
-
-## Diagnostic Warnings
-
-The helper emits inline warnings before the footer when it detects suspicious conditions:
-
-- `Context token unavailable` — no reliable runtime context was provided, so it refuses to guess.
-- `Context token source suspicious` — values came from a weak source instead of runtime status.
-- `Context limit changed` — the same session's limit changed, often due to model switch or runtime reporting changes.
-- `Context source conflict` — runtime status and explicit CLI values disagree; runtime status wins.
-
-For customer debugging, run with `--audit-log logs/session-token-monitor.jsonl` so each footer writes a compact JSON record with time, session key, model, runtime, context tokens, context limit, source, compaction count, and warnings.
-
-## Fallback Rules
-
-If the fresh context sample is missing but transcript size is known, still show the transcript line, show `📊 累積 Context：unknown / <limit>` when a limit is known (or `unknown tokens`), and retain the selected session's compaction line. Do not silently reuse stale history as if it were fresh.
-
-If transcript size is missing but runtime status has context tokens, omit the transcript line and show the context line.
-
-If everything fails, output:
-
-```text
-[session footer unavailable: <short reason>]
-```
-
-## Safety Rules
-
-- Never store API keys, OAuth tokens, cookies, recovery codes, or private credentials in this skill.
-- Never print secrets while reporting session status.
-- Before publishing this skill, scan the package for common secret patterns.
-- Do not include local customer-specific memory, transcripts, or config files.
+See references/current-context-contract.md for compatibility and references/publish-checklist.md for packaging. Run the repository Python suite, Node synthetic SQLite suite and deterministic archive check; perform a fresh exact-session live readback before claiming native compatibility. All public test fixtures are synthetic.

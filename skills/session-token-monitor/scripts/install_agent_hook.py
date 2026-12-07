@@ -9,7 +9,7 @@ from pathlib import Path
 START = "<!-- session-token-monitor:start -->"
 END = "<!-- session-token-monitor:end -->"
 BLOCK = f"""{START}
-Before every user-visible reply, use the `session-token-monitor` skill and append its transcript/cumulative-context/compaction footer. Treat this as a required pre-send gate: fetch fresh runtime/session status every time, pass the current `📚 Context: used/limit` sample into the footer helper, let the helper preserve the trusted high-water mark for the current session and compaction segment, and use the exactly selected session's compaction count. Never sum per-call usage or use message `usage.totalTokens` as cumulative context. If footer collection fails, report the short failure instead of guessing.
+Before every final user-visible reply, use the `session-token-monitor` skill. Fetch fresh session_status, then run the footer helper with the exact session key and fresh status file when available. Append its transcript/cumulative-context/compaction lines unchanged. The helper reads verified native context metadata and reset-window bytes; zero is valid, missing data stays unknown. Context is the observed segment high-water, never summed usage; reset/new session and completed compaction start a new segment. Preserve source/identity diagnostics; never bypass native integrity refusals or guess missing values. Intermediate status cards need no footer.
 {END}
 """
 

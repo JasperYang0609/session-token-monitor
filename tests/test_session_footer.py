@@ -30,6 +30,7 @@ hook = load_module("install_agent_hook", HOOK_PATH)
 
 def args_for(tmp: Path, **overrides):
     values = {
+        "compactions": None,
         "status_text": None,
         "status_file": None,
         "context_tokens": None,
@@ -111,7 +112,7 @@ class RuntimeSourceTests(unittest.TestCase):
         )
         self.assertEqual(
             footer.resolve_compactions({}, {}),
-            (0, "session-index-default"),
+            (None, "unavailable"),
         )
 
     def test_only_exact_source_labels_are_trusted(self):
@@ -130,7 +131,7 @@ class RuntimeSourceTests(unittest.TestCase):
             session_key = "agent:main:discord:channel:synthetic"
             sessions = tmp / "sessions.json"
             sessions.write_text(
-                json.dumps({session_key: {"sessionFile": str(transcript), "contextTokens": 272_000}}),
+                json.dumps({session_key: {"sessionFile": str(transcript), "contextTokens": 272_000, "compactionCount": 0}}),
                 encoding="utf-8",
             )
 
