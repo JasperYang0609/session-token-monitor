@@ -5,7 +5,7 @@ description: "Mandatory OpenClaw reply-footer workflow: track transcript bytes, 
 
 # Session Token Monitor
 
-Version: 0.2.0
+Version: 0.2.1
 
 ## Every-reply workflow
 
@@ -62,4 +62,4 @@ Manual fallback: run python3 skills/session-token-monitor/scripts/install_agent_
 
 No keys, tokens, cookies, private config, customer memory, transcript bodies or real session snapshots belong in the package. Never echo stderr containing private paths/provider logs in a chat footer. Keep both Python entrypoints and both JS adapters byte-identical in the source repository.
 
-See references/current-context-contract.md for compatibility and references/publish-checklist.md for packaging. Run the repository Python suite, Node synthetic SQLite suite and deterministic archive check; perform a fresh exact-session live readback before claiming native compatibility. All public test fixtures are synthetic.
+Read references/metrics-and-install-verification.md for exact data sources, formulas, cumulative semantics and customer acceptance. See references/current-context-contract.md for compatibility and references/publish-checklist.md for packaging. Native boundary data missing during SDK failure makes cumulative Context unknown and does not update history; recovery retains the previous segment peak unless a verified boundary changed. Run the repository Python suite, Node synthetic SQLite suite and deterministic archive check; perform a fresh exact-session live readback before claiming native compatibility. All public test fixtures are synthetic.

@@ -123,17 +123,19 @@ class FooterMetadataTests(unittest.TestCase):
     def test_verified_capacity_transition_is_audited_not_alerted(self):
         with tempfile.TemporaryDirectory() as d:
             a = args(no_history=False, history_json=str(Path(d) / 'history.json'))
-            f.anomaly_warnings(KEY, 100000, 272000, 'runtime-status', {'compactions': 0}, a, ENTRY)
+            entry = ENTRY | {'resetSeq': -1, 'lastCompactionSeq': -1}
+            f.anomaly_warnings(KEY, 100000, 272000, 'runtime-status', {'compactions': 0}, a, entry)
             meta = {'compactions': 0, 'verifiedContextLimit': 500000}
-            warnings, _, record, _ = f.anomaly_warnings(KEY, 100001, 500000, 'native-current-context', meta, a, ENTRY)
+            warnings, _, record, _ = f.anomaly_warnings(KEY, 100001, 500000, 'native-current-context', meta, a, entry)
             self.assertFalse(warnings)
             self.assertTrue(record['contextLimitChange']['verified'])
 
     def test_unverified_capacity_transition_still_warns(self):
         with tempfile.TemporaryDirectory() as d:
             a = args(no_history=False, history_json=str(Path(d) / 'history.json'))
-            f.anomaly_warnings(KEY, 100000, 272000, 'runtime-status', {'compactions': 0}, a, ENTRY)
-            warnings, _, _, _ = f.anomaly_warnings(KEY, 100001, 500000, 'runtime-status', {'compactions': 0}, a, ENTRY)
+            entry = ENTRY | {'resetSeq': -1, 'lastCompactionSeq': -1}
+            f.anomaly_warnings(KEY, 100000, 272000, 'runtime-status', {'compactions': 0}, a, entry)
+            warnings, _, _, _ = f.anomaly_warnings(KEY, 100001, 500000, 'runtime-status', {'compactions': 0}, a, entry)
             self.assertTrue(any('limit changed' in w for w in warnings))
 
     def test_script_copies_identical(self):

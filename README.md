@@ -2,9 +2,9 @@
 
 OpenClaw skill for cumulative session-context monitoring, transcript-size footers, and source diagnostics.
 
-## Version 0.2.0 — native-context compatibility
+## Version 0.2.1 — metric provenance and fail-closed boundaries
 
-See [CHANGELOG.md](CHANGELOG.md) for the Context v2 / JSON-status fixes. Native statistics require a local compatible OpenClaw Gateway, Python 3.9+, Node 24.22.3+ and the public `openclaw/plugin-sdk/sqlite-runtime` read-only accessor. Verified with OpenClaw 2026.12.3; older/unsupported SDKs report unavailable rather than guessed values. This release does not enlarge any model context window.
+See [CHANGELOG.md](CHANGELOG.md) for fixes and the detailed [數值來源與客戶安裝驗收](skills/session-token-monitor/references/metrics-and-install-verification.md) guide. It maps every footer value to its authoritative fields, formulas, reset/compaction rules and acceptance commands. Native statistics require a local compatible OpenClaw Gateway, Python 3.9+, Node 24.22.3+ and the public `openclaw/plugin-sdk/sqlite-runtime` read-only accessor. Verified with OpenClaw 2026.12.3; older/unsupported SDKs report unavailable rather than guessed values. This release does not enlarge any model context window.
 
 ## Recommended install
 
@@ -94,7 +94,7 @@ API-assisted maintenance should focus on issue triage, regression tests, documen
 
 ## Token source rules
 
-Use fresh runtime/session status `📚 Context: <used>/<limit>` or verified version-2 native current-context metadata for each observed sample. Native owner, freshness, capacity provenance and complete transcript identities are checked. JSON status envelopes are decoded before parsing, with session identity checks. Verified capacity updates are audited without a warning banner; real conflicts still warn. The footer displays the trusted high-water mark since the current Session or compaction segment began; it is not a sum of repeated API usage. Do not display message API `usage.totalTokens` as cumulative context. The compaction footer uses the fresh status value when supplied, otherwise the exactly selected session's `compactionCount`, matching OpenClaw's native status behavior.
+Use fresh runtime/session status `📚 Context: <used>/<limit>` or verified version-2 native current-context metadata for each observed sample. Native owner, freshness, capacity provenance and complete transcript identities are checked. JSON status envelopes are decoded before parsing, with session identity checks. Verified capacity updates are audited without a warning banner; real conflicts still warn. The footer displays the trusted high-water mark since the current Session or compaction segment began; it is not a sum of repeated API usage. Do not display message API `usage.totalTokens` as cumulative context. The compaction footer prefers the verified native `compactionCount`, or the verified event-index fallback when native count is absent. Only without native statistics does it use a fresh supplied status or explicit legacy entry. Missing counts remain unknown.
 
 For automation, pass fresh status with `--status-file`, or verified runtime values into the helper:
 
