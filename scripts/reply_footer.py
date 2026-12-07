@@ -483,7 +483,13 @@ def anomaly_warnings(
 
     reset_seq = (entry or {}).get("resetSeq")
     last_compaction_seq = (entry or {}).get("lastCompactionSeq")
-    event_boundary_changed = bool(previous and (
+    native_mode = (entry or {}).get("_metadataSource") == "gateway-sessions.describe"
+    native_boundaries_known = all(
+        type(value) is int and value >= -1 for value in (reset_seq, last_compaction_seq)
+    )
+    # An unavailable native snapshot is not a reset. Without verified event
+    # boundaries, do not overwrite segment history using a status fallback.
+    event_boundary_changed = bool(previous and (not native_mode or native_boundaries_known) and (
         previous.get("resetSeq") != reset_seq or
         previous.get("lastCompactionSeq") != last_compaction_seq
     ))
@@ -497,9 +503,10 @@ def anomaly_warnings(
     if context_tokens is not None and previous_cumulative is not None:
         cumulative_context_tokens = max(context_tokens, previous_cumulative)
 
-    boundaries_known = bool(current_session_id and current_compactions is not None)
+    boundaries_known = bool(current_session_id and current_compactions is not None
+                            and (not native_mode or native_boundaries_known))
     if not boundaries_known and not args.no_history:
-        warnings.append("⚠️ Context segment unavailable：缺少 session identity／壓縮次數，不更新累積值。")
+        warnings.append("⚠️ Context segment unavailable：缺少 session identity／壓縮次數／原生 reset 或壓縮邊界，不更新累積值。")
     sample_trusted = bool(source_trusted and (args.no_history or boundaries_known))
     if not sample_trusted:
         cumulative_context_tokens = None

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1 — 2026-12-08
+
+- Fix a cumulative-context regression when native SDK statistics temporarily fail: unknown reset/compaction boundaries no longer masquerade as a new segment or overwrite a trusted high-water. Display cumulative unknown until verified boundaries recover; current runtime status remains diagnostic only.
+- Add a detailed Traditional Chinese data-source and installation acceptance guide: exact fields/API/SDK, bytes/MiB/K formulas, observed segment max vs billing usage, boundary changes, estimates, unknown values and explicit legacy limitations.
+- Add synthetic failure/recovery, same-ID reset, repeated/lower samples, rounding/threshold and installed cross-process accumulation regressions; no real session snapshots are distributed.
+- Correct README compaction-source precedence. No model/window/configuration changes.
+
 ## 0.2.0 — 2026-12-08
 
 - Fix native current-context compatibility with OpenClaw 2026.12.3 version-2 fresh snapshots; reject stale, ambiguous legacy and unknown future counters.
