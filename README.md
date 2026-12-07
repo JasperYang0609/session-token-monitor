@@ -2,6 +2,10 @@
 
 OpenClaw skill for cumulative session-context monitoring, transcript-size footers, and source diagnostics.
 
+## Version 0.2.0 — native-context compatibility
+
+See [CHANGELOG.md](CHANGELOG.md) for the Context v2 / JSON-status fixes. Native statistics require a local compatible OpenClaw Gateway, Python 3.9+, Node 24.22.3+ and the public `openclaw/plugin-sdk/sqlite-runtime` read-only accessor. Verified with OpenClaw 2026.12.3; older/unsupported SDKs report unavailable rather than guessed values. This release does not enlarge any model context window.
+
 ## Recommended install
 
 The installer makes the decisions for you: it finds the workspace, preserves
@@ -57,7 +61,7 @@ A `.skill` file is a zip archive. If your OpenClaw setup does not provide a dire
 
 - Adds mandatory reply footer rules: transcript size + cumulative Context high-water + current-session compaction count
 - Keeps normal replies quiet at every context size while preserving data-integrity diagnostics
-- Provides a dependency-free helper script: `scripts/session_footer.py` that requires an exact session selector by default and avoids single-call token totals
+- Provides a Python standard-library helper plus installed OpenClaw/Node adapter: `scripts/session_footer.py` that requires an exact session selector by default and avoids single-call token totals
 - Provides an idempotent hook installer: `scripts/install_agent_hook.py`
 - Avoids storing or printing API keys, tokens, cookies, or recovery codes
 
@@ -90,9 +94,9 @@ API-assisted maintenance should focus on issue triage, regression tests, documen
 
 ## Token source rules
 
-Use runtime/session status `📚 Context: <used>/<limit>` as the source for each observed sample. The footer displays the trusted high-water mark since the current Session or compaction segment began; it is not a sum of repeated API usage. Do not display message API `usage.totalTokens` as cumulative context. The compaction footer uses the fresh status value when supplied, otherwise the exactly selected session's `compactionCount`, matching OpenClaw's native status behavior.
+Use fresh runtime/session status `📚 Context: <used>/<limit>` or verified version-2 native current-context metadata for each observed sample. Native owner, freshness, capacity provenance and complete transcript identities are checked. JSON status envelopes are decoded before parsing, with session identity checks. Verified capacity updates are audited without a warning banner; real conflicts still warn. The footer displays the trusted high-water mark since the current Session or compaction segment began; it is not a sum of repeated API usage. Do not display message API `usage.totalTokens` as cumulative context. The compaction footer uses the fresh status value when supplied, otherwise the exactly selected session's `compactionCount`, matching OpenClaw's native status behavior.
 
-For automation, pass parsed runtime values into the helper:
+For automation, pass fresh status with `--status-file`, or verified runtime values into the helper:
 
 ```bash
 python3 skills/session-token-monitor/scripts/session_footer.py \
@@ -101,13 +105,14 @@ python3 skills/session-token-monitor/scripts/session_footer.py \
   --context-limit 272000
 ```
 
-Without `--session-key`, `--channel-id`, or `--to`, the helper fails closed unless `--allow-latest` is explicitly provided.
+Default native mode requires `--session-key`. Other selectors apply only with an explicit `--sessions-json` legacy index. Legacy mode measures regular JSONL files only and needs a fresh status/compaction count; missing counts stay unknown. Native SDK/integrity failures are never silently retried using legacy state.
 
 ## Maintainer verification
 
 ```bash
 python3 -m unittest discover -s tests -p 'test_*.py' -v
 python3 -m py_compile skills/session-token-monitor/scripts/*.py scripts/*.py tests/*.py
+node --test tests/session_transcript_stats.test.mjs
 python3 scripts/build_skill_archive.py --check
 ```
 

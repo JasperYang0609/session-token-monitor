@@ -1,72 +1,13 @@
-# Publish Checklist
+# Publish checklist
 
-Use this checklist before sharing the skill with customers or publishing it to GitHub.
-
-## Required files
-
-- `SKILL.md`
-- `scripts/session_footer.py`
-- `scripts/install_agent_hook.py`
-
-## Install verification
-
-- Skill folder is copied under the target workspace `skills/` directory.
-- Agent hook is installed into `AGENTS.md` or equivalent always-loaded instruction file.
-- Re-running `scripts/install_agent_hook.py` updates only the marker block.
-- A fresh session can load the skill and the hook.
-
-## Must not include
-
-- API keys
-- OAuth tokens
-- GitHub personal access tokens
-- OpenAI/Anthropic/Gemini keys
-- cookies
-- recovery codes
-- local `openclaw.json`
-- `.env` files
-- transcript/session logs
-- customer memory files
-
-## Basic secret scan patterns
-
-Search for these patterns before publishing:
-
-```text
-ghp_
-github_pat_
-sk-
-sk-proj-
-sk-ant-
-AIza
-xoxb-
-xoxp-
-Bearer 
-eyJ
-OPENAI_API_KEY
-ANTHROPIC_API_KEY
-GEMINI_API_KEY
-GOOGLE_API_KEY
-DISCORD_BOT_TOKEN
-TELEGRAM_BOT_TOKEN
-NOTION_TOKEN
-SUPABASE_SERVICE_ROLE_KEY
-```
-
-A variable name by itself is usually safe; a real credential value is not.
-
-## Runtime diagnostics verification
-
-- Run the helper with real runtime status values or `--status-text` and confirm `tokenSource` is `runtime-status` or explicitly labeled.
-- Run once with a high trusted token value, then again with a much lower unexplained value using the same `--history-json`; confirm `Context token suspicious drop` appears and the trusted history baseline is unchanged.
-- Run with a changed `--context-limit`; confirm `Context limit changed` appears.
-- Run without `--context-tokens` or `--status-text`; confirm it shows `unknown` instead of guessing a per-call token total.
-- If installing for a customer, run `scripts/install_agent_hook.py --check AGENTS.md` after installation.
-
-
-## Automated verification
-
-- `python3 -m unittest discover -s tests -p 'test_*.py' -v`
-- `python3 -m py_compile skills/session-token-monitor/scripts/*.py scripts/*.py tests/*.py`
-- `python3 scripts/build_skill_archive.py --check`
-- Confirm history/audit fixtures are mode `0600` and no real session data appears in tests.
+- Declare the version in SKILL.md and CHANGELOG.md; document native SDK/Node requirements and explicit legacy mode. Do not claim installation success is runtime compatibility.
+- Required package: SKILL.md, scripts/session_footer.py, scripts/session_transcript_stats.mjs, scripts/install_agent_hook.py, and portable references. No backup files or caches.
+- Python helpers and JS adapters must be byte-identical across repository and skill copies.
+- Run Python synthetic suite, node --test tests/session_transcript_stats.test.mjs, compile Python, git diff --check, and deterministic archive build/check.
+- Installer tests must verify missing required adapter rejection, idempotence, backup/update, rollback and unrelated AGENTS.md preservation in temporary workspaces only.
+- Verify JSON status identity/label parsing, fresh v2 metadata and refusal of stale/unknown versions, valid zeros, unverified capacity rejection, reset/compaction boundaries, complete event identities and native refusal without retries/fallback.
+- A verified capacity change must be audited, not warned; unverified changes/source conflicts remain visible. Missing context and compactions stay unknown.
+- Run a fresh exact-session native and JSON-status readback on a compatible host. Do not include the real status/history/audit output in Git or the skill archive.
+- Scan tracked files and archive contents for actual credentials, private keys, cookies, local config, real session IDs/channel IDs, local home paths, logs and customer data. Synthetic examples and credential variable names alone are not secrets.
+- Rebuild dist/session-token-monitor.skill; check byte-for-byte reproducibility and extracted installation in an isolated temporary workspace.
+- Require passing exact-head GitHub checks before merge. Tag the merged source, attach the matching archive plus SHA256SUMS, and re-download publicly to verify hashes. Retain previous Git history/backups for rollback.

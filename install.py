@@ -28,6 +28,7 @@ REQUIRED_FILES = (
     "SKILL.md",
     "scripts/install_agent_hook.py",
     "scripts/session_footer.py",
+    "scripts/session_transcript_stats.mjs",
 )
 IGNORED_NAMES = {".DS_Store", "__pycache__"}
 
