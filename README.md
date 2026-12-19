@@ -2,7 +2,7 @@
 
 OpenClaw skill for cumulative session-context monitoring, transcript-size footers, and source diagnostics.
 
-## Version 0.2.1 — metric provenance and fail-closed boundaries
+## Version 0.2.2 — keep context usage when capacity is unknown
 
 See [CHANGELOG.md](CHANGELOG.md) for fixes and the detailed [數值來源與客戶安裝驗收](skills/session-token-monitor/references/metrics-and-install-verification.md) guide. It maps every footer value to its authoritative fields, formulas, reset/compaction rules and acceptance commands. Native statistics require a local compatible OpenClaw Gateway, Python 3.9+, Node 24.22.3+ and the public `openclaw/plugin-sdk/sqlite-runtime` read-only accessor. Verified with OpenClaw 2026.12.3; older/unsupported SDKs report unavailable rather than guessed values. This release does not enlarge any model context window.
 
@@ -70,13 +70,15 @@ A `.skill` file is a zip archive. If your OpenClaw setup does not provide a dire
 
 The helper refuses to guess cumulative context from per-call usage fields. It parses a fresh runtime Context sample via `--status-text` / `--status-file`, then keeps the highest trusted sample for the current Session and compaction segment. Lower samples do not make the footer go backward. Reset/new Session or a changed compaction count starts a new segment. History and audit files are owner-only, and history updates use atomic replacement. Use `--audit-log <path>` for customer troubleshooting.
 
+Pass the fresh card for the **same session** every time. When no private status file is available, use `--status-text` with only the Session, Model, Runtime, Context and Compactions lines present, never authentication or account information. The helper still prefers verified native precision. With valid boundaries but no native count, `76k/?` is a usable observation; without verified capacity a new segment displays `76K / unknown`. A missing usage value is not a zero. The hook instructs the agent; it is not a background collector. Re-run the installer when updating so both the helper and the hook change.
+
 ## Agent hook
 
 The installer adds this marker block to `AGENTS.md` or another always-loaded instruction file:
 
 ```md
 <!-- session-token-monitor:start -->
-Before every user-visible reply, use the `session-token-monitor` skill and append its transcript/cumulative-context/compaction footer. Treat this as a required pre-send gate; if footer collection fails, report the short failure instead of guessing.
+Before every final reply, use `session-token-monitor`. Fetch fresh session_status and pass it to the helper with the exact --session-key. Use a private --status-file or, when no file is provided, --status-text with only the fresh Session, Model, Runtime, Context and Compactions lines present. Preserve ? on either side, omit absent fields, never pass credentials or reuse an old card. Append the helper's transcript/cumulative-context/compaction lines and diagnostics unchanged. Prefer verified native values. Zero is valid; never guess. Context is the observed segment maximum, never summed usage. Reset/new session and completed compaction start a new segment. Intermediate status cards need no footer.
 <!-- session-token-monitor:end -->
 ```
 

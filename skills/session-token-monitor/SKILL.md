@@ -5,11 +5,11 @@ description: "Mandatory OpenClaw reply-footer workflow: track transcript bytes, 
 
 # Session Token Monitor
 
-Version: 0.2.1
+Version: 0.2.2
 
 ## Every-reply workflow
 
-Fetch fresh session_status, then run this skill's scripts/session_footer.py with the exact --session-key and, when available, --status-file containing the fresh tool response. Do not carry forward previous samples or guess missing values. The helper selects exact native metadata via the official sessions.describe CLI and the installed public read-only SDK. Never query or export raw transcript bodies for a footer.
+Fetch fresh session_status, then run this skill's scripts/session_footer.py with the exact --session-key **and pass that fresh sample**. Use a private --status-file or, if no file is provided, --status-text containing only the Session, Model, Runtime, Context and Compactions lines present in this reply's status. Pass these as data, not shell code. Never include auth, credentials or routing details. Keep partial readings such as `76k/?`; omit absent fields, including an omitted zero compaction count. Do not carry forward previous cards or guess missing values. The helper prioritizes exact native metadata via the official sessions.describe CLI and the installed public read-only SDK. Never query or export raw transcript bodies for a footer.
 
 Normal footer (three lines, helper output unchanged):
 
@@ -24,7 +24,7 @@ Normal footer (three lines, helper output unchanged):
 - The exact official label OpenClaw Default maps to native harness openclaw. Do not fuzzy-match model/runtime identities.
 - Capacity must come from current runtime status or verified native runtime/resolved-v1 provenance. Never pin a prior model's window or infer capacity from usage. Legitimate verified capacity changes are audited without a warning banner; unverified changes and source conflicts still warn.
 - Cumulative Context is the segment's observed max, not summed request usage. New session, reset sequence, compaction count or completed compaction sequence starts a new segment. Never silently reuse stale history as a fresh sample. Exact occupancy remains in JSON diagnostics.
-- Missing context or compaction count stays unknown. Zero tokens and zero compactions are valid. Routine capacity warnings are disabled; preserve source/identity/integrity diagnostics.
+- Parse usage and capacity independently. `76k/?` still provides usage; display `76K / unknown` if no compatible verified capacity exists and this is the segment maximum. A status from a different completed-compaction count cannot seed the current segment. Missing context or compaction count stays unknown. Zero tokens and zero compactions are valid. Routine capacity warnings are disabled; preserve source/identity/integrity diagnostics.
 - Transcript is JSONL-equivalent UTF-8 bytes since the latest persisted reset marker, not DB size or tokens. Reset may keep the same session ID. Compaction does not erase transcript bytes. Require complete verified event identities. Cold reset windows fail closed if exact bytes are unavailable; never hydrate archives or use lifetime bytes as reset bytes.
 - Transcript levels use unrounded bytes/1024²: <2 MB 輕微; 2–<6 MB 中度; 6–<12 MB 擁擠; >=12 MB 極限. Display two decimal MB.
 

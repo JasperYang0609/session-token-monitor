@@ -9,7 +9,7 @@ from pathlib import Path
 START = "<!-- session-token-monitor:start -->"
 END = "<!-- session-token-monitor:end -->"
 BLOCK = f"""{START}
-Before every final user-visible reply, use the `session-token-monitor` skill. Fetch fresh session_status, then run the footer helper with the exact session key and fresh status file when available. Append its transcript/cumulative-context/compaction lines unchanged. The helper reads verified native context metadata and reset-window bytes; zero is valid, missing data stays unknown. Context is the observed segment high-water, never summed usage; reset/new session and completed compaction start a new segment. Preserve source/identity diagnostics; never bypass native integrity refusals or guess missing values. Intermediate status cards need no footer.
+Before every final reply, use `session-token-monitor`. Fetch fresh session_status and pass it to the helper with the exact --session-key. Use a private --status-file or, when no file is provided, --status-text with only the fresh Session, Model, Runtime, Context and Compactions lines present. Preserve ? on either side, omit absent fields, never pass credentials or reuse an old card. Append the helper's transcript/cumulative-context/compaction lines and diagnostics unchanged. Prefer verified native values. Zero is valid; never guess. Context is the observed segment maximum, never summed usage. Reset/new session and completed compaction start a new segment. Intermediate status cards need no footer.
 {END}
 """
 

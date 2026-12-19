@@ -36,7 +36,13 @@ from typing import Any, Dict, List, Optional, Tuple
 
 DEFAULT_HISTORY_JSON = "~/.openclaw/session-token-monitor/history.json"
 
-CONTEXT_RE = re.compile(r"📚\s*Context:\s*([0-9][0-9,]*(?:\.\d+)?|\?|unknown)\s*([KkMm])?\s*/\s*([0-9][0-9,]*(?:\.\d+)?)\s*([KkMm])?", re.IGNORECASE)
+# Either side of a runtime card can be unknown independently (e.g. 76k/?).
+# Only match complete quantities on one line, never a prefix of a malformed unit.
+_STATUS_QUANTITY = r"(?:([0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?)[ \t]*([km])?|\?|unknown)"
+CONTEXT_RE = re.compile(
+    rf"📚[ \t]*Context:[ \t]*{_STATUS_QUANTITY}[ \t]*/[ \t]*{_STATUS_QUANTITY}(?=$|[\s(·•])",
+    re.IGNORECASE,
+)
 MODEL_RE = re.compile(r"🧠\s*Model:\s*([^·\n]+)")
 COMPACTIONS_RE = re.compile(r"🧹\s*Compactions:\s*([0-9][0-9,]*)")
 SESSION_RE = re.compile(r"🧵\s*Session:\s*([^\s•·]+)")
@@ -234,18 +240,15 @@ def parse_int(value: Any) -> Optional[int]:
     return parsed if parsed >= 0 else None
 
 
-def parse_token_number(number: str, suffix: Optional[str]) -> Optional[int]:
-    try:
-        value = float(number.replace(",", ""))
-    except (TypeError, ValueError):
+def parse_token_number(number: Optional[str], suffix: Optional[str]) -> Optional[int]:
+    if number is None:
         return None
-    multiplier = 1
-    if suffix and suffix.lower() == "k":
-        multiplier = 1_000
-    elif suffix and suffix.lower() == "m":
-        multiplier = 1_000_000
-    parsed = int(round(value * multiplier))
-    return parsed if parsed >= 0 else None
+    multiplier = {"k": 1_000, "m": 1_000_000}.get((suffix or "").lower(), 1)
+    try:
+        parsed = round(float(number.replace(",", "")) * multiplier)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return parsed if 0 <= parsed <= 9_007_199_254_740_991 else None
 
 
 def read_optional_text(value: Optional[str], file_value: Optional[str]) -> Optional[str]:
@@ -285,7 +288,7 @@ def parse_status_text(text: Optional[str]) -> Dict[str, Any]:
     m = CONTEXT_RE.search(text)
     if m:
         result["contextTokens"] = parse_token_number(m.group(1), m.group(2))
-        result["contextLimit"] = parse_token_number(m.group(3), m.group(4))
+        result["contextLimit"] = parse_token_number(m.group(3), m.group(4)) or None
     m = MODEL_RE.search(text)
     if m:
         result["model"] = m.group(1).strip()
@@ -407,7 +410,8 @@ def resolve_context_tokens(args: argparse.Namespace, entry: Dict[str, Any]) -> T
     elif context_limit is not None and cli_limit is not None and context_limit != cli_limit:
         status_meta["cliLimitConflict"] = cli_limit
 
-    if context_limit is None and entry.get("_metadataSource") != "gateway-sessions.describe":
+    # An explicit '?' must not pick up a previous model's legacy window.
+    if context_limit is None and "contextLimit" not in status_meta and entry.get("_metadataSource") != "gateway-sessions.describe":
         context_limit = parse_int(entry.get("contextTokens"))
         if context_limit is not None and source == "unknown":
             source = "session-index-limit-only"
@@ -452,6 +456,8 @@ def anomaly_warnings(
         warnings.append(f"⚠️ Context token source suspicious：目前來源是 {token_source}，請優先改用 runtime status。")
     if "cliContextConflict" in status_meta or "cliLimitConflict" in status_meta:
         warnings.append("⚠️ Context source conflict：CLI 與已驗證的 runtime 資料不一致，已採用 runtime 資料。")
+    if "statusCompactionConflict" in status_meta:
+        warnings.append("⚠️ Context segment changed：即時狀態與原生壓縮次數不同，未沿用該狀態的讀值。")
     if "nativeLimitConflict" in status_meta:
         warnings.append("⚠️ Context limit conflict：原生容量與即時 status 不一致，已保留 status 容量。")
 
@@ -601,6 +607,13 @@ def build_payload(args: argparse.Namespace) -> Dict[str, Any]:
         model_matches = owner_known and (not runtime_model or runtime_model[0] ==
             (native_provider + "/" + native_model[0] if "/" in runtime_model[0] else native_model[0]))
         owner_matches = model_matches and (not runtime_harness or runtime_harness == native_harness)
+        # A compaction can finish between session_status and the SDK snapshot.
+        # Do not transplant the earlier sample into the newly verified segment.
+        if status_meta.get("compactions") not in (None, stats["compactionCount"]):
+            status_meta["statusCompactionConflict"] = status_meta["compactions"]
+            status_meta.pop("contextTokens", None)
+            status_meta.pop("contextLimit", None)
+            context_tokens, context_limit, token_source = None, None, "unknown"
         runtime_limit = status_meta.get("contextLimit")
         known_empty = stats.get("contextKnownEmpty") is True and stats.get("currentContextTokens") == 0
         if stats.get("contextFresh") is True and (owner_matches or known_empty):
@@ -650,7 +663,7 @@ def build_payload(args: argparse.Namespace) -> Dict[str, Any]:
     displayed_context_tokens = context_tokens if args.no_history else cumulative_context_tokens
     number = lambda n: (f"{n / 1000:.0f}K" if n >= 1000 else str(n)) if n is not None else "unknown"
     label = "本輪 Context" if args.no_history else "累積 Context"
-    context_line = f"📊 {label}：{number(displayed_context_tokens)} / {number(context_limit)}" if context_limit is not None else f"📊 {label}：{number(displayed_context_tokens)} tokens"
+    context_line = f"📊 {label}：{number(displayed_context_tokens)} / {number(context_limit)}"
 
     lines = []
     lines.extend(warnings)
