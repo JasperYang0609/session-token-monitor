@@ -1,6 +1,6 @@
 # 數值來源、累積定義與客戶安裝驗收
 
-適用版本：0.2.1。原生取值已驗證於 OpenClaw 2026.12.3／Node 24.22.3。以下範例全為合成資料，不是某位客戶的真實對話。
+適用版本：0.2.2。原生取值已驗證於 OpenClaw 2026.12.3／Node 24.22.3。以下範例全為合成資料，不是某位客戶的真實對話。
 
 ## 先釐清「累積 Context」
 
@@ -89,7 +89,9 @@ OpenClaw 2026.12.3 的官方 resolveFreshSessionTotalTokens 契約要求 totalTo
 
 ### 原生統計／身分
 
-請 agent 對**要驗收的那個 session**執行 session_status 並將完整工具回應原樣存到私有 fresh-status.json；這是 agent 工具，不要杜撰 openclaw session_status 之類 CLI 命令。純 CLI 無 status 檔時可先省略 --status-file，用原生 metadata 測試。
+請 agent 對**要驗收的那個 session**執行 session_status，將同一輪的狀態傳給 helper。可用私有 --status-file；沒有檔案時，改用 --status-text，只傳本次回應中確實存在的 Session、Model、Runtime、Context、Compactions 行，不傳登入、帳號、路由細節或憑證。這是 agent 工具，沒有 openclaw session_status 這個 CLI 指令。只做原生來源診斷時，才可省略狀態輸入。
+
+若官方顯示 `76k/?`，保留已知用量；當原生用量缺失、區段邊界可信且此區段沒有更高樣本時，頁尾為 `76K / unknown`，若有同模型可信容量則顯示該容量。`?/272k` 只有容量，不補舊用量。若讀取期間壓縮次數改變，丟棄舊卡片的數值，不把它寫入新區段。
 
     python3 skills/session-token-monitor/scripts/session_footer.py --session-key 'agent:main:discord:channel:123' --status-file /private/fresh-status.json --strict --json --no-history
 

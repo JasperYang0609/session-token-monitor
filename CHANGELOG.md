@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.2 — 2026-12-19
+
+- Keep a fresh runtime usage reading when the capacity is `?` or `unknown`. Never fill that gap with a previous model's window. Zero usage remains valid, and missing usage still raises a diagnostic.
+- Pass the current status through the installed hook instructions even without a status file. Ignore a card that predates a completed compaction; prefer verified native precision and boundaries.
+- Refresh the packaged skill and add synthetic regressions for partial status, invalid units, model changes, compaction, and session identity.
+
+Security delta (A02/A08/A10): maintain native provenance, session isolation and fail-closed history; no new dependencies, permissions, service or database writes. Restore the previous helper and hook or installer backup to roll back. Do not reset session data.
+
 ## 0.2.1 — 2026-12-08
 
 - Fix a cumulative-context regression when native SDK statistics temporarily fail: unknown reset/compaction boundaries no longer masquerade as a new segment or overwrite a trusted high-water. Display cumulative unknown until verified boundaries recover; current runtime status remains diagnostic only.
