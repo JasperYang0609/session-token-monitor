@@ -1,5 +1,20 @@
 # session-token-monitor
 
+## 客戶直接安裝 · v0.2.2
+
+請在暫存下載目錄執行。以下適用 macOS／Linux 預設工作區；自訂工作區請先向管理員確認位置。保留 v0.2.2 原版，使用專案安裝器一併裝好技能和頁尾規則，不必手改 AGENTS.md。
+
+```sh
+git clone --depth 1 --branch v0.2.2 https://github.com/JasperYang0609/session-token-monitor.git session-token-monitor-0.2.2 &&
+  cd session-token-monitor-0.2.2 &&
+  python3 install.py --workspace "$HOME/.openclaw/workspace" &&
+  python3 install.py --workspace "$HOME/.openclaw/workspace" --check
+```
+
+若同名下載目錄已存在或出現 `INSTALL_FAILED`，請先停止，勿直接複製覆蓋。非預設工作區需在兩處 `--workspace` 指定同一位置。
+
+先確認目前使用的工作區。安裝器會備份既有版本、保留其他規則並加入頁尾指引，看到 `INSTALL_OK`、`VERIFY_OK` 及 `CHECK_OK` 才算完成。請用新對話確認頁尾。真實統計另需相容的本機 Gateway；無法驗證時保留未知值，不推算容量。
+
 OpenClaw skill for cumulative session-context monitoring, transcript-size footers, and source diagnostics.
 
 ## Version 0.2.2 — keep context usage when capacity is unknown
